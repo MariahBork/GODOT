@@ -97,3 +97,40 @@ work to set up and far less work to get right.
 ---
 
 **Author:** Mariah Bork · Computer Science, Univali
+
+## Playable in the browser
+
+> **Play it:** https://mariahbork.github.io/GODOT/Sokoban/
+
+The original runs in the Godot editor with .NET, which nobody can do from a link. So
+`Sokoban/index.html` is a **port of the game rules to JavaScript**: same movement rule
+(single tile, push only, a crate against a wall stays stuck), same win condition, and it
+uses **the original sprites** from `imagens sokoban/`, embedded in the page.
+
+Five levels, undo, move counter and a best score per level.
+
+### About the original level
+
+The map in `mapa.tscn` **cannot be completed**. Two separate problems:
+
+**The win check is a hardcoded position.** `caixa.cs` declares victory at
+`Position == new Vector2(320,192)` — the crate's centre on a single tile. It is not
+checking whether the crate is on the target, nor whether all crates are. Any level with a
+target anywhere else could never be won.
+
+**The target is unreachable.** On a 64 px grid the crate starts at column 1, the target
+sits at `Vector2(352,224)` (column 5, row 3), and there is a wall at `Vector2(192,192)` —
+column 3 of that same row, directly in the crate's path.
+
+Also worth noting: `mapa.tscn` has six wall nodes, and one position (`128,0`) is repeated
+three times, so three of them are stacked invisibly on top of each other.
+
+The five levels in the browser port were each validated by a breadth-first search before
+being added: if a level had no solution, it would not be in the game.
+
+## What I would do differently (updated)
+
+- **A win condition that reads the board.** Not a coordinate: check that every crate is on
+  a target. That is what the browser port does.
+- **Level data in a file**, so a new level is a data edit and can be validated
+  automatically — which is exactly how the five levels in the port were checked.

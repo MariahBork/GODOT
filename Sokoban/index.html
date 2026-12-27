@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sokoban — Godot + C#</title>
+<style>
+:root{
+  --fundo:#1a1420; --painel:#241b2e; --painel2:#2e2339; --linha:#3d3049;
+  --txt:#f0e9f6; --cinza:#a99bb8; --roxo:#b388ff; --verde:#7ee7b1;
+  --amarelo:#ffd479; --vermelho:#ff8a8a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--fundo); color:var(--txt); line-height:1.6;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:0 16px 70px;
+}
+.wrap{max-width:900px;margin:0 auto}
+
+header{padding:44px 0 26px;text-align:center}
+.eyebrow{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--roxo);margin:0 0 12px;
+}
+h1{font-size:clamp(26px,4.4vw,38px);margin:0 0 12px;letter-spacing:-.02em}
+header p{color:var(--cinza);margin:0 auto;max-width:52ch;font-size:15px}
+.pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.pill{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;
+  padding:3px 9px;border-radius:5px;background:var(--painel2);
+  border:1px solid var(--linha);color:var(--cinza);
+}
+
+/* HUD */
+.hud{
+  display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
+  margin:24px 0 14px;
+}
+.stat{
+  background:var(--painel);border:1px solid var(--linha);border-radius:9px;
+  padding:8px 16px;text-align:center;min-width:88px;
+}
+.stat-rot{
+  display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--cinza);font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.stat-val{display:block;font-size:19px;font-weight:700;line-height:1.2}
+.stat-val.ok{color:var(--verde)}
+
+/* tabuleiro */
+.tab-wrap{
+  display:flex;justify-content:center;padding:10px 0 6px;
+}
+.tabuleiro{
+  display:grid;gap:0;background:var(--painel);
+  border:2px solid var(--linha);border-radius:12px;
+  padding:8px;position:relative;
+}
+.cel{width:var(--tam);height:var(--tam);position:relative}
+.cel img{
+  width:100%;height:100%;display:block;
+  image-rendering:pixelated;image-rendering:crisp-edges;
+}
+.cel .alvo{position:absolute;inset:0;opacity:.95}
+.cel .caixa{position:absolute;inset:0;transition:transform .06s ease}
+.cel .jogador{position:absolute;inset:0}
+.cel .caixa.ok{filter:drop-shadow(0 0 6px rgba(126,231,177,.9))}
+.piso{background:var(--painel2);border-radius:3px}
+
+/* mensagens */
+.msg{
+  text-align:center;min-height:26px;font-size:14px;margin:6px 0 12px;
+  color:var(--verde);font-weight:600;
+}
+.msg.aviso{color:var(--amarelo)}
+.msg.erro{color:var(--vermelho)}
+
+/* controles */
+.controles{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+button{
+  background:var(--painel2);color:var(--txt);border:1px solid var(--linha);
+  padding:9px 16px;border-radius:9px;font-family:inherit;font-size:13.5px;
+  cursor:pointer;font-weight:600;
+}
+button:hover{border-color:var(--roxo);background:#372a44}
+button.prim{background:var(--roxo);color:#1a1420;border-color:var(--roxo)}
+button.prim:hover{filter:brightness(1.1)}
+button:disabled{opacity:.35;cursor:default}
+
+/* niveis */
+.niveis{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.nv{
+  width:38px;height:38px;border-radius:9px;padding:0;font-size:13px;
+  display:flex;align-items:center;justify-content:center;
+}
+.nv[aria-pressed="true"]{background:var(--roxo);color:#1a1420;border-color:var(--roxo)}
+.nv.feito{border-color:var(--verde);color:var(--verde)}
+
+/* teclado */
+.teclas{
+  display:grid;grid-template-columns:repeat(3,44px);gap:6px;
+  justify-content:center;margin:18px auto 0;
+}
+.teclas button{height:44px;padding:0;font-size:16px}
+.teclas .vazio{visibility:hidden}
+.dica{text-align:center;color:var(--cinza);font-size:12.5px;margin-top:12px}
+
+/* regras */
+.regras{
+  margin-top:44px;background:var(--painel);border:1px solid var(--linha);
+  border-radius:12px;padding:22px 24px;
+}
+.regras h2{font-size:16px;margin:0 0 12px}
+.regras ul{margin:0;padding-left:20px;color:var(--cinza);font-size:14px}
+.regras li{margin-bottom:6px}
+.regras strong{color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Godot 4 · C# · pixel art</p>
+  <h1>Sokoban</h1>
+  <p>Empurre cada caixa até um alvo. Você só empurra, nunca puxa — é aí que mora o
+     quebra-cabeça.</p>
+  <div class="pills">
+    <span class="pill">Godot 4</span>
+    <span class="pill">C#</span>
+    <span class="pill">5 níveis</span>
+    <span class="pill">sprites originais</span>
+  </div>
+</header>
+
+<div class="hud">
+  <div class="stat"><span class="stat-rot">Nível</span><span class="stat-val" id="s-nivel">1</span></div>
+  <div class="stat"><span class="stat-rot">Movimentos</span><span class="stat-val" id="s-mov">0</span></div>
+  <div class="stat"><span class="stat-rot">Caixas</span><span class="stat-val" id="s-caixas">0/1</span></div>
+  <div class="stat"><span class="stat-rot">Melhor</span><span class="stat-val" id="s-melhor">—</span></div>
+</div>
+
+<div class="tab-wrap">
+  <div class="tabuleiro" id="tabuleiro" role="application" aria-label="Tabuleiro de Sokoban"></div>
+</div>
+
+<p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+<div class="controles">
+  <button id="bt-desfazer" disabled>Desfazer</button>
+  <button id="bt-reiniciar">Reiniciar nível</button>
+  <button id="bt-proximo" class="prim" hidden>Próximo nível →</button>
+</div>
+
+<div class="teclas" aria-hidden="true">
+  <span class="vazio"></span><button data-dir="cima">↑</button><span class="vazio"></span>
+  <button data-dir="esq">←</button><button data-dir="baixo">↓</button><button data-dir="dir">→</button>
+</div>
+<p class="dica">Use as setas do teclado ou as teclas acima. <strong>Z</strong> desfaz,
+   <strong>R</strong> reinicia.</p>
+
+<div class="niveis" id="niveis" role="group" aria-label="Escolher nível"></div>
+
+<section class="regras">
+  <h2>Como jogar</h2>
+  <ul>
+    <li><strong>Empurre</strong> as caixas andando contra elas. Só dá para empurrar uma por vez.</li>
+    <li><strong>Não puxe.</strong> Caixa encostada na parede não sai mais — se travar, desfaça ou reinicie.</li>
+    <li><strong>Objetivo:</strong> todas as caixas sobre um alvo ao mesmo tempo.</li>
+    <li><strong>Sem pressa.</strong> O jogo não tem tempo. Tem contador de movimentos.</li>
+  </ul>
+</section>
+
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Sprites: os PNGs originais do repositório, embutidos para a página não
+// depender de caminho relativo.
+// ---------------------------------------------------------------------------
+const SPRITES = {"jogador": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTM4IDc5LjE1OTgyNCwgMjAxNi8wOS8xNC0wMTowOTowMSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTcgKFdpbmRvd3MpIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjJCQzQyNTY5RTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1IiB4bXBNTTpEb2N1bWVudElEPSJ4bXAuZGlkOjJCQzcyN0ZCRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1Ij4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MkJDNDI1NjdFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MkJDNDI1NjhFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz6SouJPAAAJbklEQVR42uxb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", "caixa": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTM4IDc5LjE1OTgyNCwgMjAxNi8wOS8xNC0wMTowOTowMSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTcgKFdpbmRvd3MpIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjJCODA1MzZGRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1IiB4bXBNTTpEb2N1bWVudElEPSJ4bXAuZGlkOjJCODA1MzcwRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1Ij4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MkI3Q0NDQzBFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MkI4MDUzNkVFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz5fNoONAAAB0UlEQVR42uybP07DMBSHn504FCYWNiRYUeEM5AjsDIQbgKAzZaaI3oCCxN4j9AgMVMxIbCxM/GkSGz+3rspWVRUo8e83tE4aKfq+2C+R0idoJjtnD1uRLA6ITEqG1t1OQSlVOYYGE453+zEoddx/vj588T8LP9g9v7sgYdoUQoxoP3WOLqcCmue9GyHohMdlUVCej8gY7Y4ty7LSrFEUja+0kKRUQlEcjx0Y6g472anYa93vG9Jumnx9flBR5LW++HGsqLG6Npn+MpWadMYbfNXrDs9hRmblMLu0367I5aNvCiUzrKm0RWDb2dA6GAGeldklBR4ICF1APO+Bo7fXSoElG5uYARAAARCwvCI4T6H5q0K5zPNiCUAAasDi+a+Ho2WeF0sAAiAAAiAAAiAAAiAAAiAAAiAAAiAAAiAAAiAAAiAAAiAAAoIJ3g5jCUAAasDCwdthLAEIgIBgiuC8/73FDIAACKiYgElnpe+nCyFTVssuDdEjj1WcBCPAszK71EZ13e1AKddUWPvbnmVkVg6zS24k5jZS3sEdlclKg4QQtQNnJmbzXaPMzOxT0mard2s3shCWgJ36veFVdvzrLsA7uJfWDvs1Zu8zo4fn/AgwACSijgosvfNUAAAAAElFTkSuQmCC", "objetivo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTM4IDc5LjE1OTgyNCwgMjAxNi8wOS8xNC0wMTowOTowMSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTcgKFdpbmRvd3MpIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjJCOUZFQTFBRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1IiB4bXBNTTpEb2N1bWVudElEPSJ4bXAuZGlkOjJCOUZFQTFCRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1Ij4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MkI5RkVBMThFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MkI5RkVBMTlFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz4LuJN0AAACAUlEQVR42uybv07CUBTGDw0ogyaQiKEOygKDJurmJgT/zD6CUXfxCfAN5AH8s7jLjIqiL4AmOOgkJkKiERMdMCTUc+qtKQQX7EDa75c09/SG9t7v6+XetLnHRzYMw5jiYo2PFB8hVZ2iPvAx5CDcN6PPSy9V+a7iPHftsVcDWcNByGEMZ8la9/Wrm+9xkZG41mjQw3ONPppN8wf1xjsNAgdnxb6ui4Z/BvJoMEjxCZ30cFhOd1lziEfCjp+DpCX+qnJHD7U6uQnrAYoq0RbXo7Q4My1VGdae1zhYl7N7fupuE98L0ShaFeuaNclVqk/kFWxaUzIHxCR6+/zsnnUyGmnljdV0aRA6vbWy1NeqclgoJtvUnudlKWfV2bTGfDIlfrVadFy6dqTBQWX/9LxjZdpcTpul/AVoOBAgr6KRx4EBMAAGwAAYAANgAAyAATAABgAAAAAAAAAAAAAAAID78VmbGrv34Xlqi4yXgQEwAAbAABgAA2AADIABMAAGwABvGzDk93e+PhbOtl3zKtylxa5VvgdccJk6vbml6surY406/T2h+33+P0xGxmhlblbCSxkBZYkSuu6ZYW/TWhYDzGyqqfGImVTodkSjaFXkNJVIbJogGZULiTiNBIOuEy6aRJvKGjXFdyRR81xw5KHk6aO/GknyceJiA05UrvQv3wIMAEPVYb0oK7mNAAAAAElFTkSuQmCC", "parede": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTM4IDc5LjE1OTgyNCwgMjAxNi8wOS8xNC0wMTowOTowMSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTcgKFdpbmRvd3MpIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjJCRTVFQkU5RTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1IiB4bXBNTTpEb2N1bWVudElEPSJ4bXAuZGlkOjJCRTVFQkVBRTI1NTExRTZCNUJFOEM2QkJDQzA1OUQ1Ij4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MkJFNUVCRTdFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MkJFNUVCRThFMjU1MTFFNkI1QkU4QzZCQkNDMDU5RDUiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz4/BBUeAAACB0lEQVR42uybT07CQBTG3wwVCyFGo8Sl3ESSBtceQSPu9QTiCXQv/jkCa0gNR/AIujTGPwGEiug4rzJajRtT2gb6fZt5MyUM348y8F54ggKqu+4avalNElTW00VSoqTjEkWk+9tbf1xeXaXIpOiahLrW0ZOO25QRjarj3JjLwgSnLfdAEdUoRsUC4A9p07WdinP4BeCk5R7pYI/jl8GA+r0ejUYj/8FDz4vshXh6L5ady0W2R9a2/dGyLMoXCjQ/3ku/2ce7FWdfnDUv19+FavPi492dbz4uxQHgtxjCUrHox1KJsnwntcWT5243VvNJiT2yVxZ7l3os+wA6HUqLAl7L0pzyr8NhagB8edXeJaVcAAAAAAAAAAAAKZZlMrIHnQck+fM0btn5PO4A/w4wubjX709FNjep/Y1vHIIAAAAAAAAAAAAAAAAAAAAAgHrANOXzYfdHPWAS9YAk8/mwQj0AhyAAAAAAAAAAAAAAAAAAAADqAWHrAUnk82GFesAk6gH4fwAOQQAAAAAAAACYDQAZy0qN6aBXDeCzZW4um00NgG+vqi0ViSsOCwsLqQFgvLJ3KSQd84Q7KrmpcNYV7B5l75IbicW4Z5g7KhdXVmbyPGBP7M10jbLnsfdP1ZvuuV7d+s+TJtX8HHp/RRfVDWf7x7cAL3Avrb7amN0PgGqwR2Oe9SHAAKSxtTasfyRQAAAAAElFTkSuQmCC"};
+
+// ---------------------------------------------------------------------------
+// Niveis — cada um foi validado por busca em largura antes de entrar aqui.
+// '#' parede | '.' alvo | '$' caixa | '@' jogador | ' ' piso
+// ---------------------------------------------------------------------------
+const NIVEIS = [
+  { nome:'Nivel 1', mapa:[
+    "#########",
+    "#       #",
+    "#  @$ . #",
+    "#       #",
+    "#########"]},
+  { nome:'Nivel 2', mapa:[
+    "##########",
+    "#        #",
+    "#  .  .  #",
+    "#  $  $  #",
+    "#   @    #",
+    "#        #",
+    "##########"]},
+  { nome:'Nivel 3', mapa:[
+    "##########",
+    "#   #    #",
+    "# $ # .  #",
+    "#   #    #",
+    "# @      #",
+    "#        #",
+    "##########"]},
+  { nome:'Nivel 4', mapa:[
+    "###########",
+    "#         #",
+    "#  #####  #",
+    "#  #   #  #",
+    "#  # $ #  #",
+    "#  #   #  #",
+    "#   @ .   #",
+    "#         #",
+    "###########"]},
+  { nome:'Nivel 5', mapa:[
+    "##########",
+    "#  #     #",
+    "#  # $   #",
+    "#  #   . #",
+    "#    @   #",
+    "#        #",
+    "##########"]},
+];
+
+// ---------------------------------------------------------------------------
+// Estado
+// ---------------------------------------------------------------------------
+let nivelAtual = 0;
+let paredes, alvos, caixas, jogador, movimentos, historico, terminou;
+const melhor = {};   // melhor pontuação por nivel, guardada na sessão
+
+const elTab = document.getElementById('tabuleiro');
+const elMsg = document.getElementById('msg');
+const elNivel = document.getElementById('s-nivel');
+const elMov = document.getElementById('s-mov');
+const elCaixas = document.getElementById('s-caixas');
+const elMelhor = document.getElementById('s-melhor');
+const elNiveis = document.getElementById('niveis');
+const btDesfazer = document.getElementById('bt-desfazer');
+const btProximo = document.getElementById('bt-proximo');
+
+const chave = (x,y) => x + ',' + y;
+
+function carregar(indice){
+  nivelAtual = indice;
+  const mapa = NIVEIS[indice].mapa;
+  paredes = new Set(); alvos = new Set(); caixas = new Set();
+  jogador = null; movimentos = 0; historico = []; terminou = false;
+
+  mapa.forEach((linha,y) => {
+    for(let x=0; x<linha.length; x++){
+      const ch = linha[x], p = chave(x,y);
+      if(ch === '#') paredes.add(p);
+      else if(ch === '.') alvos.add(p);
+      else if(ch === '$') caixas.add(p);
+      else if(ch === '@') jogador = {x,y};
+      else if(ch === '*'){ caixas.add(p); alvos.add(p); }
+      else if(ch === '+'){ jogador = {x,y}; alvos.add(p); }
+    }
+  });
+
+  elNivel.textContent = indice + 1;
+  elMelhor.textContent = melhor[indice] ? melhor[indice] + ' mov' : '—';
+  btProximo.hidden = true;
+  definirMsg('');
+  desenhar();
+  marcarNiveis();
+}
+
+function desenhar(){
+  const mapa = NIVEIS[nivelAtual].mapa;
+  const larg = Math.max(...mapa.map(l => l.length));
+  const alt = mapa.length;
+
+  // tamanho da celula: cabe na tela, minimo 26, maximo 64 (sprite original)
+  const disp = Math.min(window.innerWidth - 70, 620);
+  const tam = Math.max(26, Math.min(64, Math.floor(disp / larg)));
+
+  elTab.style.gridTemplateColumns = `repeat(${larg}, ${tam}px)`;
+  elTab.style.setProperty('--tam', tam + 'px');
+  elTab.innerHTML = '';
+
+  for(let y=0; y<alt; y++){
+    for(let x=0; x<larg; x++){
+      const ch = (mapa[y] || '')[x] || ' ';
+      const p = chave(x,y);
+      const cel = document.createElement('div');
+      cel.className = 'cel';
+
+      if(paredes.has(p)){
+        cel.innerHTML = `<img src="${SPRITES.parede}" alt="">`;
+      } else {
+        cel.classList.add('piso');
+        if(alvos.has(p)){
+          cel.innerHTML = `<img class="alvo" src="${SPRITES.objetivo}" alt="">`;
+        }
+        if(caixas.has(p)){
+          const ok = alvos.has(p) ? ' ok' : '';
+          cel.innerHTML += `<img class="caixa${ok}" src="${SPRITES.caixa}" alt="caixa">`;
+        }
+        if(jogador && jogador.x === x && jogador.y === y){
+          cel.innerHTML += `<img class="jogador" src="${SPRITES.jogador}" alt="jogador">`;
+        }
+      }
+      elTab.appendChild(cel);
+    }
+  }
+
+  const emAlvo = [...caixas].filter(c => alvos.has(c)).length;
+  elCaixas.textContent = emAlvo + '/' + caixas.size;
+  elCaixas.className = 'stat-val' + (emAlvo === caixas.size && caixas.size ? ' ok' : '');
+  elMov.textContent = movimentos;
+  btDesfazer.disabled = historico.length === 0;
+}
+
+function definirMsg(texto, tipo){
+  elMsg.textContent = texto;
+  elMsg.className = 'msg' + (tipo ? ' ' + tipo : '');
+}
+
+function marcarNiveis(){
+  document.querySelectorAll('.nv').forEach((b,i) => {
+    b.setAttribute('aria-pressed', i === nivelAtual ? 'true' : 'false');
+    b.classList.toggle('feito', !!melhor[i]);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Movimento — a mesma regra do jogador.cs: só anda se a casa estiver livre;
+// se tiver caixa, empurra se a casa seguinte também estiver livre.
+// ---------------------------------------------------------------------------
+const DIRS = {
+  cima:  {dx:0, dy:-1},
+  baixo: {dx:0, dy: 1},
+  esq:   {dx:-1,dy: 0},
+  dir:   {dx: 1,dy: 0},
+};
+
+function mover(nomeDir){
+  if(terminou) return;
+  const d = DIRS[nomeDir];
+  if(!d) return;
+
+  const alvoX = jogador.x + d.dx;
+  const alvoY = jogador.y + d.dy;
+  const alvo = chave(alvoX, alvoY);
+
+  if(paredes.has(alvo)) return;   // parede: não anda
+
+  if(caixas.has(alvo)){
+    const atrasX = alvoX + d.dx;
+    const atrasY = alvoY + d.dy;
+    const atras = chave(atrasX, atrasY);
+    if(paredes.has(atras) || caixas.has(atras)) return;  // caixa travada
+
+    // guarda o estado para desfazer antes de mudar
+    historico.push({jogador:{...jogador}, caixas:new Set(caixas), movimentos});
+    caixas.delete(alvo);
+    caixas.add(atras);
+    jogador = {x:alvoX, y:alvoY};
+  } else {
+    historico.push({jogador:{...jogador}, caixas:new Set(caixas), movimentos});
+    jogador = {x:alvoX, y:alvoY};
+  }
+
+  movimentos++;
+  desenhar();
+  verificarVitoria();
+}
+
+function verificarVitoria(){
+  if(caixas.size === 0) return;
+  const todas = [...caixas].every(c => alvos.has(c));
+  if(!todas) return;
+
+  terminou = true;
+  const anterior = melhor[nivelAtual];
+  if(anterior === undefined || movimentos < anterior){
+    melhor[nivelAtual] = movimentos;
+    elMelhor.textContent = movimentos + ' mov';
+  }
+  marcarNiveis();
+
+  if(nivelAtual < NIVEIS.length - 1){
+    definirMsg(`Nível concluído em ${movimentos} movimentos!`);
+    btProximo.hidden = false;
+  } else {
+    definirMsg(`Você terminou os ${NIVEIS.length} níveis! Último em ${movimentos} movimentos.`);
+  }
+}
+
+function desfazer(){
+  const ultimo = historico.pop();
+  if(!ultimo) return;
+  jogador = ultimo.jogador;
+  caixas = ultimo.caixas;
+  movimentos = ultimo.movimentos;
+  terminou = false;
+  btProximo.hidden = true;
+  definirMsg('');
+  desenhar();
+}
+
+// ---------------------------------------------------------------------------
+// Eventos
+// ---------------------------------------------------------------------------
+document.addEventListener('keydown', e => {
+  const mapa = {ArrowUp:'cima', ArrowDown:'baixo', ArrowLeft:'esq', ArrowRight:'dir',
+                w:'cima', s:'baixo', a:'esq', d:'dir',
+                W:'cima', S:'baixo', A:'esq', D:'dir'};
+  if(mapa[e.key]){ e.preventDefault(); mover(mapa[e.key]); return; }
+  if(e.key === 'z' || e.key === 'Z'){ e.preventDefault(); desfazer(); return; }
+  if(e.key === 'r' || e.key === 'R'){ e.preventDefault(); carregar(nivelAtual); return; }
+});
+
+document.querySelectorAll('[data-dir]').forEach(b => {
+  b.onclick = () => mover(b.dataset.dir);
+});
+
+btDesfazer.onclick = desfazer;
+document.getElementById('bt-reiniciar').onclick = () => carregar(nivelAtual);
+btProximo.onclick = () => carregar(nivelAtual + 1);
+
+// botoes de nivel
+NIVEIS.forEach((n,i) => {
+  const b = document.createElement('button');
+  b.className = 'nv';
+  b.textContent = i + 1;
+  b.setAttribute('aria-pressed','false');
+  b.setAttribute('aria-label','Nível ' + (i+1));
+  b.onclick = () => carregar(i);
+  elNiveis.appendChild(b);
+});
+
+window.addEventListener('resize', () => desenhar());
+
+carregar(0);
+</script>
+</body>
+</html>
